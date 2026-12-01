@@ -1,0 +1,14 @@
+{
+  "name": "mock-oauth-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "零依赖 mock 服务：MCP 服务器（Streamable HTTP）+ OAuth 2.1 授权服务器，用于端到端验证 MCP OAuth 认证流程",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "selftest": "node selftest.mjs"
+  }
+}

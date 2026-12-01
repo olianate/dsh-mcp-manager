@@ -1,0 +1,43 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    name: node ${{ matrix.node }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # The bundle has no runtime dependencies; the tests use node builtins only.
+      - name: Syntax check
+        shell: bash
+        run: |
+          for file in index.js client.js lib/*.js; do
+            node --check "$file"
+          done
+
+      - name: Host smoke test
+        run: node test/host-smoke.mjs
+
+      - name: Service smoke test
+        run: node test/service-smoke.mjs
+
+      - name: Client render smoke test
+        run: node test/client-render-smoke.mjs
+
+      - name: Mock MCP + OAuth server self test
+        run: node test/mock-oauth-mcp/selftest.mjs

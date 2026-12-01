@@ -1,0 +1,61 @@
+{
+  "name": "dsh-mcp-manager",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Visual manager for user-scope and workspace-scope MCP servers in DeepSeek Harness, with OAuth sign-in.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "dsh-bundle",
+    "mcp",
+    "model-context-protocol",
+    "oauth"
+  ],
+  "license": "MIT",
+  "author": "olianate",
+  "homepage": "https://github.com/olianate/dsh-mcp-manager#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/olianate/dsh-mcp-manager.git"
+  },
+  "bugs": {
+    "url": "https://github.com/olianate/dsh-mcp-manager/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node test/host-smoke.mjs && node test/service-smoke.mjs && node test/client-render-smoke.mjs && node test/mock-oauth-mcp/selftest.mjs",
+    "test:smoke": "node test/host-smoke.mjs && node test/service-smoke.mjs && node test/client-render-smoke.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings-general"
+      ]
+    }
+  }
+}

@@ -1,0 +1,21 @@
+# Node
+node_modules/
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# Test and runtime leftovers
+coverage/
+*.log
+test/**/tmp/
+test/**/.tmp/
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local Harness state, never part of the plugin
+.dsh/

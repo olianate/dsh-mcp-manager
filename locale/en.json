@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "MCP servers",
+    "description": "Manage MCP servers in two scopes from one page. Open Settings → MCP servers: the User scope applies to every session on this machine, while each workspace keeps its own scope in that workspace's .dsh folder. User-scope servers join the shared MCP manager; workspace-scope servers are mounted only for sessions working in that workspace, so their tools never appear elsewhere. OAuth servers sign in through the browser and keep only the resulting grant in the credential store; every other field stays in a readable JSON file you can review or commit.",
+    "detail": "docs/DETAIL.md"
+  }
+}
