@@ -451,8 +451,8 @@ async function main() {
 
     await check('a grant from the previous release is adopted and moved to the new record owner', async () => {
       const [currentKey, legacyKey] = oauth.recordKeysFor('user', 'legacy-grant')
-      assert.equal(currentKey, 'mcp-manager/user.legacy_grant')
-      assert.equal(legacyKey, 'mcp-skills/user.legacy_grant')
+      assert.equal(currentKey, 'mcp-manager/user-legacy-grant')
+      assert.equal(legacyKey, 'mcp-skills/user-legacy-grant')
       const legacyRecord = {
         kind: 'grant',
         payload: {
@@ -472,6 +472,27 @@ async function main() {
       assert.deepEqual(record, legacyRecord, 'the old record is read as-is')
       assert.deepEqual(await credentials.readRecord(currentKey), legacyRecord, 'it is written under the new owner')
       assert.equal(await credentials.readRecord(legacyKey), undefined, 'the old copy is dropped')
+    })
+
+    await check('credential record ids satisfy the credentials key grammar', () => {
+      const names = ['firecrawl', 'my-server', 'my_server', 'My Server', 'a.b', '123server', '_leading']
+      for (const name of names) {
+        for (const [scope, target] of [['user', undefined], ['workspace', workspacePath]]) {
+          const [key, legacyKey] = oauth.recordKeysFor(scope, name, target)
+          for (const candidate of [key, legacyKey]) {
+            const [owner, id, ...rest] = candidate.split('/')
+            assert.equal(rest.length, 0, `${candidate} must have exactly one slash`)
+            assert.match(owner, /^[a-z][a-z0-9-]*$/)
+            assert.match(id, /^[a-z][a-z0-9-]*$/, `${name} produced an invalid id: ${id}`)
+          }
+        }
+      }
+      assert.equal(oauth.recordKeyFor('user', 'firecrawl'), 'mcp-manager/user-firecrawl')
+      assert.notEqual(
+        oauth.recordKeyFor('user', 'my_server'),
+        oauth.recordKeyFor('user', 'my-server'),
+        'names a slug conflates must keep distinct grants',
+      )
     })
 
     await check('a workspace is resolved from the filesystem when the registry is unavailable', async () => {

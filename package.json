@@ -1,6 +1,6 @@
 {
   "name": "dsh-mcp-manager",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "type": "module",
   "description": "Visual manager for user-scope and workspace-scope MCP servers in DeepSeek Harness, with OAuth sign-in.",

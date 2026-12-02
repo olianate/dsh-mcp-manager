@@ -90,6 +90,16 @@ owner，所以原来的登录状态继续有效。工作区文件（`<工作区>
 
 ## 排错
 
+### 启动时 `credentials` 报 `credential key segment "user.…"`
+
+2.0.1 之前的版本把 OAuth 授权写在 `<owner>/user.<name>` 和
+`<owner>/ws_<hash>.<name>` 下。凭证存储现在要求记录键的两段都匹配
+`[a-z][a-z0-9-]*`，所以只要有一条这样的记录，整个文件在启动时都无法解析。先停掉
+`dsh web`，打开 `$DSH_HOME/.credentials.yaml`，只改 `records:` 下各条记录的键：
+把作用域后面的 `.` 改成 `-`，把 `ws_` 改成 `ws-`。改完文件即可正常解析；服务器名本身
+就是小写连字符形式的授权会原样恢复，其他名字需要重新登录一次。当前版本写入的键从一开始
+就符合规则。
+
 工作区级服务器「没生效」基本都是挂载决策问题，决策会写进
 `$DSH_HOME/mcp-manager/diagnostics.json`（最近 40 条）：
 

@@ -115,6 +115,18 @@ pre-registered `client_secret` are not supported.
 
 ## Troubleshooting
 
+### `credentials` fails at startup with `credential key segment "user.…"`
+
+Builds before 2.0.1 wrote OAuth grants under `<owner>/user.<name>` and
+`<owner>/ws_<hash>.<name>`. The credentials store now requires each half of a
+record key to match `[a-z][a-z0-9-]*`, so a single such record makes the whole
+document unreadable at boot. Stop `dsh web`, edit `$DSH_HOME/.credentials.yaml`,
+and replace the `.` after the scope with `-` (and `ws_` with `ws-`) in the keys
+of the `records:` section only. The file parses again after that: a grant whose
+server name was already lowercase and hyphenated is picked up unchanged, while
+any other name needs one new sign-in. The current release writes valid ids from
+the start.
+
 A workspace server that "does nothing" is almost always a mount decision, and every
 decision is recorded in `$DSH_HOME/mcp-manager/diagnostics.json` (the most recent 40
 events):

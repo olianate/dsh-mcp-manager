@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.1
 
 ### Added
 
@@ -14,6 +14,21 @@
   normal URL no longer wraps.
 - The probe line no longer repeats the connection state and tool count already
   shown by the status badge.
+
+### Fixed
+
+- OAuth grants are stored under credential record ids the credentials store
+  accepts (`mcp-manager/user-firecrawl`, not `mcp-manager/user.firecrawl`).
+  The old dotted id made the whole credentials document unreadable, so every
+  `dsh web` restart reported `@deepseek-ai/dsh-credentials-local` as a failed
+  plugin. Names that are not already lowercase and hyphenated now get a stable
+  hash suffix, which also keeps `my_server`, `My Server` and `my-server` apart.
+
+  A record written by an earlier build still has to be repaired once in
+  `$DSH_HOME/.credentials.yaml`: replace the `.` after the scope with `-` (and
+  `ws_` with `ws-`) so the file parses again. The plugin finds the grant after
+  that when the server name was already lowercase and hyphenated; any other
+  name needs one new sign-in.
 
 ## 2.0.0
 
