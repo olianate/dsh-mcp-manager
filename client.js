@@ -56,6 +56,12 @@ window.__ModuleLoader__.load({
       "state.unknown": "Unknown",
       "status.tools": "{count} tools",
       "status.agents": "{count} sessions",
+      "tools.expand": "Show tools",
+      "tools.collapse": "Hide tools",
+      "tools.title": "Tools ({count})",
+      "tools.empty": "This server reported no tools.",
+      "tools.needProbe": "Run Test to read this server's tool list.",
+      "tools.truncated": "The server truncated the list.",
       "empty.mcp": "No MCP servers in this scope.",
       "empty.mcpHint": "Add one to expose its tools to the model.",
       "oauth.label": "OAuth",
@@ -97,7 +103,7 @@ window.__ModuleLoader__.load({
       "form.scopesHint": "Optional, comma separated. Leave empty to use what the server advertises.",
       "form.enabled": "Enabled",
       "form.enabledHint": "Disabled servers keep their configuration but mount no instance.",
-      "probe.ok": "Connected to {server} · {count} tools · {ms} ms",
+      "probe.ok": "Tested {server} · {ms} ms",
       "probe.fail": "Connection failed ({stage}): {message}",
       "probe.auth": "Server answered with an authorization challenge.",
       "file.label": "Store",
@@ -165,6 +171,12 @@ window.__ModuleLoader__.load({
       "state.unknown": "未知",
       "status.tools": "{count} 个工具",
       "status.agents": "{count} 个会话",
+      "tools.expand": "展开工具列表",
+      "tools.collapse": "收起工具列表",
+      "tools.title": "工具（{count}）",
+      "tools.empty": "该服务器没有报告工具。",
+      "tools.needProbe": "点「测试」读取该服务器的工具列表。",
+      "tools.truncated": "列表已被服务器截断。",
       "empty.mcp": "该作用域还没有 MCP 服务器。",
       "empty.mcpHint": "新增一个，让模型可以使用它的工具。",
       "oauth.label": "OAuth",
@@ -206,7 +218,7 @@ window.__ModuleLoader__.load({
       "form.scopesHint": "可选，用逗号分隔；留空则使用服务器声明的范围。",
       "form.enabled": "启用",
       "form.enabledHint": "禁用的服务器保留配置，但不挂载实例。",
-      "probe.ok": "已连接 {server} · {count} 个工具 · {ms} ms",
+      "probe.ok": "测试：{server} · {ms} ms",
       "probe.fail": "连接失败（{stage}）：{message}",
       "probe.auth": "服务器返回了授权质询。",
       "file.label": "存储位置",
@@ -429,7 +441,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function StatusBadge({ t, status }) {
+    function StatusBadge({ t, status, expanded, onToggle }) {
       const state = status?.state ?? 'idle'
       const tone =
         state === 'connected'
@@ -446,11 +458,29 @@ window.__ModuleLoader__.load({
       if (typeof status?.agents === 'number' && status.agents > 0) {
         parts.push(t('status.agents', { count: status.agents }))
       }
+      const content = [
+        h('span', { key: 'dot', className: 'msk-dot', 'data-state': state, 'aria-hidden': 'true' }),
+        h('span', { key: 'text' }, parts.join(' · ')),
+        onToggle === undefined
+          ? null
+          : h('span', { key: 'caret', className: 'msk-caret', 'aria-hidden': 'true' }, expanded ? '▴' : '▾'),
+      ]
+      if (onToggle === undefined) {
+        return h('span', { className: 'msk-badge', 'data-tone': tone, title: status?.detail }, ...content)
+      }
+      const hint = expanded ? t('tools.collapse') : t('tools.expand')
       return h(
-        'span',
-        { className: 'msk-badge', 'data-tone': tone, title: status?.detail },
-        h('span', { className: 'msk-dot', 'data-state': state, 'aria-hidden': 'true' }),
-        parts.join(' · '),
+        'button',
+        {
+          type: 'button',
+          className: 'msk-badge msk-badge-button',
+          'data-tone': tone,
+          title: hint,
+          'aria-expanded': expanded ? 'true' : 'false',
+          'aria-label': `${parts.join(' · ')} · ${hint}`,
+          onClick: onToggle,
+        },
+        ...content,
       )
     }
 
@@ -508,61 +538,25 @@ window.__ModuleLoader__.load({
       const status = server.status ?? {}
       const probe = server.lastProbe
       const showDisabledTag = server.enabled === false && status.state !== 'disabled'
+      const endpoint = endpointLabel(server)
+      const hasProbeList = probe?.ok === true && Array.isArray(probe.toolNames)
+      const probedTools = hasProbeList ? probe.toolNames : []
+      const liveToolCount = typeof status.toolCount === 'number' ? status.toolCount : undefined
+      const expandable = status.state === 'connected' && liveToolCount !== undefined
+      const [toolsOpen, setToolsOpen] = useState(false)
+      const toolsCount = hasProbeList ? probedTools.length : liveToolCount ?? 0
       const card = h(
         'li',
         { className: 'msk-card msk-card-row' },
         h(
           'div',
-          { className: 'msk-row' },
+          { className: 'msk-row-head' },
           h(
             'div',
-            { className: 'msk-row-main' },
-            h(
-              'div',
-              { className: 'msk-row-title' },
-              h('span', { className: 'msk-name' }, server.name),
-              h(Tag, { tone: server.transport === 'stdio' ? 'neutral' : 'info' }, server.transport),
-              h(StatusBadge, { t, status }),
-              showDisabledTag ? h(Tag, { tone: 'neutral' }, t('state.disabled')) : null,
-              oauth.enabled
-                ? h(
-                    Tag,
-                    { tone: oauth.connected ? 'success' : 'warn' },
-                    oauth.connected ? `${t('oauth.label')} · ${t('oauth.connected')}` : `${t('oauth.label')} · ${t('oauth.notConnected')}`,
-                  )
-                : null,
-            ),
-            h('div', { className: 'msk-row-sub' }, endpointLabel(server)),
-            status.detail !== undefined && status.state !== 'connected'
-              ? h('div', { className: 'msk-row-sub msk-error' }, status.detail)
-              : null,
-            oauth.enabled && oauth.connected
-              ? h(
-                  'div',
-                  { className: 'msk-row-sub' },
-                  [
-                    typeof oauth.expiresAt === 'number' ? t('oauth.expires', { when: formatExpiry(t, oauth.expiresAt) }) : undefined,
-                    oauth.account ? t('oauth.account', { account: oauth.account }) : undefined,
-                  ]
-                    .filter(Boolean)
-                    .join(' · '),
-                )
-              : null,
-            probe !== undefined
-              ? h(
-                  'div',
-                  { className: `msk-row-sub${probe.ok ? '' : ' msk-error'}` },
-                  probe.ok
-                    ? `${t('probe.ok', {
-                        server: probe.serverInfo?.name ?? server.name,
-                        count: probe.toolNames?.length ?? 0,
-                        ms: probe.durationMs ?? 0,
-                      })}${probe.at ? ` · ${new Date(probe.at).toLocaleTimeString()}` : ''}`
-                    : probe.stage === 'auth'
-                      ? `${t('probe.auth')} ${t('oauth.needsAuth')}`
-                      : t('probe.fail', { stage: probe.stage ?? 'connect', message: probe.message ?? '' }),
-                )
-              : null,
+            { className: 'msk-row-title' },
+            h('span', { className: 'msk-name' }, server.name),
+            h(Tag, { tone: server.transport === 'stdio' ? 'neutral' : 'info' }, server.transport),
+            showDisabledTag ? h(Tag, { tone: 'neutral' }, t('state.disabled')) : null,
           ),
           h(
             'div',
@@ -591,6 +585,81 @@ window.__ModuleLoader__.load({
             h(Button, { size: 'sm', tone: 'danger', onClick: () => onConfirmDelete(server), disabled: disabled || confirming }, t('action.delete')),
           ),
         ),
+        h(
+          'div',
+          { className: 'msk-row-status' },
+          oauth.enabled
+            ? h(
+                Tag,
+                { tone: oauth.connected ? 'success' : 'warn' },
+                oauth.connected ? `${t('oauth.label')} · ${t('oauth.connected')}` : `${t('oauth.label')} · ${t('oauth.notConnected')}`,
+              )
+            : null,
+          h(StatusBadge, {
+            t,
+            status,
+            expanded: toolsOpen,
+            onToggle: expandable ? () => setToolsOpen((open) => !open) : undefined,
+          }),
+        ),
+        h('div', { className: 'msk-row-sub msk-endpoint', title: endpoint }, endpoint),
+        status.detail !== undefined && status.state !== 'connected'
+          ? h('div', { className: 'msk-row-sub msk-error' }, status.detail)
+          : null,
+        oauth.enabled && oauth.connected
+          ? h(
+              'div',
+              { className: 'msk-row-sub' },
+              [
+                typeof oauth.expiresAt === 'number' ? t('oauth.expires', { when: formatExpiry(t, oauth.expiresAt) }) : undefined,
+                oauth.account ? t('oauth.account', { account: oauth.account }) : undefined,
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            )
+          : null,
+        probe !== undefined
+          ? h(
+              'div',
+              { className: `msk-row-sub${probe.ok ? '' : ' msk-error'}` },
+              probe.ok
+                ? `${t('probe.ok', {
+                    server: probe.serverInfo?.name ?? server.name,
+                    ms: probe.durationMs ?? 0,
+                  })}${probe.at ? ` · ${new Date(probe.at).toLocaleTimeString()}` : ''}`
+                : probe.stage === 'auth'
+                  ? `${t('probe.auth')} ${t('oauth.needsAuth')}`
+                  : t('probe.fail', { stage: probe.stage ?? 'connect', message: probe.message ?? '' }),
+            )
+          : null,
+        toolsOpen && expandable
+          ? h(
+              'div',
+              { className: 'msk-tools', role: 'region', 'aria-label': t('tools.title', { count: toolsCount }) },
+              h(
+                'div',
+                { className: 'msk-tools-head' },
+                h('span', { className: 'msk-tools-title' }, t('tools.title', { count: toolsCount })),
+                probe?.ok === true && probe.truncated ? h('span', { className: 'msk-hint' }, t('tools.truncated')) : null,
+              ),
+              probedTools.length > 0
+                ? h(
+                    'ul',
+                    { className: 'msk-tools-list' },
+                    probedTools.map((toolName) =>
+                      h('li', { key: toolName, className: 'msk-tool' }, h('code', { className: 'msk-tool-name' }, toolName)),
+                    ),
+                  )
+                : h(
+                    'div',
+                    { className: 'msk-tools-empty' },
+                    h('p', { className: 'msk-hint' }, toolsCount > 0 ? t('tools.needProbe') : t('tools.empty')),
+                    toolsCount > 0
+                      ? h(Button, { size: 'sm', tone: 'ghost', onClick: () => onProbe(server), disabled }, t('action.probe'))
+                      : null,
+                  ),
+            )
+          : null,
       )
       if (!confirming) return card
       return h(
@@ -1286,16 +1355,29 @@ window.__ModuleLoader__.load({
 .msk-link{color:var(--dsw-alias-state-business-primary);text-decoration:none}
 .msk-link:hover{text-decoration:underline}
 .msk-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-@media (max-width:640px){.msk-grid2{grid-template-columns:1fr}.msk-row{flex-direction:column}.msk-row-actions{justify-content:flex-start}}
+@media (max-width:640px){.msk-grid2{grid-template-columns:1fr}.msk-row-actions{justify-content:flex-start;margin-left:0}}
 .msk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
 .msk-card{border:1px solid var(--dsw-alias-border-l4,var(--dsw-alias-border-l2));border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1);padding:12px 14px}
-.msk-row{display:flex;gap:12px;align-items:flex-start}
-.msk-row-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
-.msk-row-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;font-weight:500}
+.msk-card-row{display:flex;flex-direction:column;gap:7px}
+.msk-row-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.msk-row-title{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;font-size:14px;font-weight:500}
 .msk-name{font-size:14px;font-weight:600}
+.msk-row-status{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
 .msk-row-sub{font-size:13px;color:var(--dsw-alias-label-secondary);word-break:break-word}
-.msk-row-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end;flex:0 0 auto}
+.msk-endpoint{word-break:normal;overflow-wrap:anywhere;min-width:0}
+.msk-row-actions{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:flex-end;flex:0 0 auto;margin-left:auto}
 .msk-badge{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);white-space:nowrap}
+.msk-badge-button{font:inherit;font-family:inherit;font-size:12px;line-height:17px;background:transparent;cursor:pointer}
+.msk-badge-button:hover{background:color-mix(in oklab,var(--dsw-alias-label-primary) 7%,transparent)}
+.msk-badge-button:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:1px}
+.msk-caret{font-size:9px;line-height:1;opacity:.75}
+.msk-tools{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:8px;margin-top:1px}
+.msk-tools-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.msk-tools-title{font-weight:500}
+.msk-tools-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:5px;max-height:180px;overflow:auto}
+.msk-tools-empty{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.msk-tool{min-width:0}
+.msk-tool-name{display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:17px;padding:1px 7px;border-radius:var(--dsw-radius-xs,4px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,transparent);color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
 .msk-badge[data-tone="success"]{border-color:color-mix(in oklab,var(--dsw-alias-state-success-primary) 45%,transparent);color:var(--dsw-alias-state-success-primary)}
 .msk-badge[data-tone="error"]{border-color:color-mix(in oklab,var(--dsw-alias-state-error-primary) 45%,transparent);color:var(--dsw-alias-state-error-primary)}
 .msk-badge[data-tone="warn"]{border-color:color-mix(in oklab,var(--dsw-alias-state-warn-primary) 45%,transparent);color:var(--dsw-alias-state-warn-primary)}

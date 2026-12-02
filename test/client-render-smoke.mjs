@@ -323,6 +323,7 @@ async function mockFetch(input, init) {
   const payload = JSON.parse(init?.body ?? '{}')
   if (payload.action === 'mcp.probe') {
     // The Host keeps the last probe and returns it with the next state read.
+    stateDocument.user.servers[0].status = { state: 'connected', toolCount: probeResult.toolNames.length }
     stateDocument.user.servers[0].lastProbe = probeResult
     return { ok: true, status: 200, json: async () => ({ ok: true, probe: probeResult }) }
   }
@@ -365,8 +366,8 @@ async function main() {
   await check('the page ships one flat dictionary per language and the test mirrors it', () => {
     const enKeys = dictionaryKeys(source, 'en')
     const zhKeys = dictionaryKeys(source, 'zh')
-    assert.equal(enKeys.length, 106, '106 English keys')
-    assert.equal(zhKeys.length, 106, '106 Chinese keys')
+    assert.equal(enKeys.length, 112, '112 English keys')
+    assert.equal(zhKeys.length, 112, '112 Chinese keys')
     assert.deepEqual([...enKeys].sort(), [...zhKeys].sort(), 'both languages define the same keys')
     assert.deepEqual([...zhKeys].sort(), Object.keys(TEST_DICT).sort(), 'the test copy matches the page copy')
   })
@@ -451,6 +452,8 @@ async function main() {
     assert.match(text, /linear/)
     assert.match(text, /已连接/)
     assert.match(text, /12 个工具/)
+    assert.match(text, /OAuth · 已登录/)
+    assert.ok(text.indexOf('OAuth · 已登录') < text.indexOf('已连接'), 'the OAuth state precedes the MCP state on one line')
     assert.match(text, /新增服务器/)
     assert.match(text, /C:\\Users\\demo\\.dsh\\mcp-manager\\servers\.json/)
     assert.match(text, /DSH 中没有配置其他服务器/)
@@ -458,6 +461,19 @@ async function main() {
       findByType(rootNode, 'div', (node) => node.props.role === 'radiogroup'),
       'the scope switch is a named radiogroup',
     )
+  })
+
+  await check('a connected status without a probe offers a test instead of an empty list', async () => {
+    const disclosures = collect(rootNode, (candidate) => candidate.type === 'button' && candidate.props['aria-expanded'] !== undefined)
+    assert.equal(disclosures.length, 1, 'only the connected server exposes a tool disclosure')
+    click(disclosures[0])
+    await settle()
+    text = textOf(rootNode)
+    assert.match(text, /点「测试」读取该服务器的工具列表。/)
+    const open = collect(rootNode, (candidate) => candidate.type === 'button' && candidate.props['aria-expanded'] === 'true')
+    assert.equal(open.length, 1)
+    click(open[0])
+    await settle()
   })
 
   await check('the add form submits an mcp.save action', async () => {
@@ -499,7 +515,7 @@ async function main() {
     assert.match(text, /该作用域内已有同名服务器/)
   })
 
-  await check('testing a server shows the probe result', async () => {
+  await check('testing a server shows the probe result without repeating the connection state', async () => {
     click(findByText(rootNode, '取消'))
     await settle()
     probeResult = {
@@ -514,8 +530,29 @@ async function main() {
     await settle()
     await settle()
     text = textOf(rootNode)
-    assert.match(text, /已连接 mock-oauth-mcp/)
+    assert.match(text, /测试：mock-oauth-mcp/)
+    assert.match(text, /42 ms/)
     assert.match(text, /3 个工具/)
+    assert.equal((text.match(/已连接/g) ?? []).length, 1, 'the connected state appears once')
+  })
+
+  await check('clicking a connected status expands the tool list', async () => {
+    const disclosures = collect(rootNode, (candidate) => candidate.type === 'button' && candidate.props['aria-expanded'] !== undefined)
+    assert.equal(disclosures.length, 1, 'only the connected server exposes a tool disclosure')
+    assert.equal(disclosures[0].props['aria-expanded'], 'false')
+    click(disclosures[0])
+    await settle()
+    text = textOf(rootNode)
+    assert.match(text, /工具（3）/)
+    assert.match(text, /echo/)
+    assert.match(text, /add/)
+    assert.match(text, /whoami/)
+    const open = collect(rootNode, (candidate) => candidate.type === 'button' && candidate.props['aria-expanded'] === 'true')
+    assert.equal(open.length, 1, 'the disclosure reports the expanded state')
+    click(open[0])
+    await settle()
+    text = textOf(rootNode)
+    assert.doesNotMatch(text, /工具（3）/)
   })
 
   await check('delete asks next to the row and can be cancelled', async () => {
@@ -592,6 +629,12 @@ const TEST_DICT = {
   'state.unknown': '未知',
   'status.tools': '{count} 个工具',
   'status.agents': '{count} 个会话',
+  'tools.expand': '展开工具列表',
+  'tools.collapse': '收起工具列表',
+  'tools.title': '工具（{count}）',
+  'tools.empty': '该服务器没有报告工具。',
+  'tools.needProbe': '点「测试」读取该服务器的工具列表。',
+  'tools.truncated': '列表已被服务器截断。',
   'empty.mcp': '该作用域还没有 MCP 服务器。',
   'empty.mcpHint': '新增一个，让模型可以使用它的工具。',
   'oauth.label': 'OAuth',
@@ -633,7 +676,7 @@ const TEST_DICT = {
   'form.scopesHint': '可选，用逗号分隔；留空则使用服务器声明的范围。',
   'form.enabled': '启用',
   'form.enabledHint': '禁用的服务器保留配置，但不挂载实例。',
-  'probe.ok': '已连接 {server} · {count} 个工具 · {ms} ms',
+  'probe.ok': '测试：{server} · {ms} ms',
   'probe.fail': '连接失败（{stage}）：{message}',
   'probe.auth': '服务器返回了授权质询。',
   'file.label': '存储位置',

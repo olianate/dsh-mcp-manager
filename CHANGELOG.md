@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Clicking a connected status that reports a tool count expands the raw tool
+  names captured by the last test.
+
+### Changed
+
+- Server cards keep the OAuth state and the MCP connection state on one line,
+  with the OAuth state first, and give the endpoint the full card width so a
+  normal URL no longer wraps.
+- The probe line no longer repeats the connection state and tool count already
+  shown by the status badge.
+
 ## 2.0.0
 
 Renamed from "MCP & skills" (`@local/dsh-mcp-skills`) to MCP manager

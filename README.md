@@ -38,6 +38,8 @@ because DSH names tools `mcp__<server>__<tool>`.
 
 - Add, edit, delete, enable/disable, restart and test MCP servers, with live status
   (connected, tool count, failure reason) and the exact file each scope writes.
+  Clicking a connected status that reports a tool count expands the tool list
+  captured by the last test.
 - Transports: Streamable HTTP (`url`, `headers`) and stdio (`command`, `args`, `env`,
   `cwd`), with optional startup and per-tool-call timeouts.
 - OAuth for MCP servers, following the spec end to end:
